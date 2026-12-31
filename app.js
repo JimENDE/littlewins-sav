@@ -4,17 +4,25 @@
 
   /* ---------- Per-person settings (config.js can override; defaults = Jim's app) ---------- */
   var CFG = Object.assign({
-    steps: true, nicotine: true, alcohol: true, weight: false,
+    steps: true, nicotine: true, alcohol: true, weight: false, weightUnit: 'lb', weighDay: null,
     money: [['savings', 'Savings', 'save'], ['creditCard', 'Credit card', 'debt'], ['flex', 'Flex', 'debt']],
     prompts: ['Someone who helped you today', 'Something the kids said or did', 'A small win at work', 'A moment with Sav',
       'Something you usually take for granted', 'Something your body did well', 'Something that made you laugh', 'A bit of progress you made']
   }, window.LW_CONFIG || {});
 
   /* ---------- Storage ---------- */
+  // Each app (e.g. /littlewins/ and /littlewins-sav/) keeps its own storage, even on the same site.
+  var NS = 'lw.' + (location.pathname.replace(/index\.html$/, '').replace(/[^a-z0-9]/gi, '') || 'root') + '.';
   var LS = {
-    get: function (k, d) { try { var v = localStorage.getItem('lw.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set: function (k, v) { try { localStorage.setItem('lw.' + k, JSON.stringify(v)); } catch (e) {} }
+    get: function (k, d) { try { var v = localStorage.getItem(NS + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem(NS + k, JSON.stringify(v)); } catch (e) {} }
   };
+  // One-off move from the old shared keys, so existing installs stay connected.
+  try {
+    if (localStorage.getItem(NS + 'config') === null && localStorage.getItem('lw.config') !== null) {
+      ['config', 'data', 'queue'].forEach(function (k) { var v = localStorage.getItem('lw.' + k); if (v !== null) localStorage.setItem(NS + k, v); });
+    }
+  } catch (e) {}
   var config = LS.get('config', { url: '', key: '' });
   var data = LS.get('data', null);
   var queue = LS.get('queue', []);
@@ -168,6 +176,10 @@
       ['alcoholFree', 'Alcohol-free', 'Day ' + c.alc.days + ' of ' + c.alcTarget]];
     toggles = toggles.filter(function (tg) { return tg[0] === 'gym' || (tg[0] === 'nicotineFree' && CFG.nicotine) || (tg[0] === 'alcoholFree' && CFG.alcohol); });
     var lm = c.lastMoney;
+    // Weekly weigh-in: open the weight card automatically on the chosen day, until that day's weight is logged.
+    var weighDay = CFG.weight && CFG.weighDay !== null && new Date().getDay() === CFG.weighDay;
+    var loggedToday = c.wLast && c.wLast.date === c.t;
+    if (CFG.weight && ui.weightAutoFor !== c.t) { ui.weightAutoFor = c.t; if (weighDay && !loggedToday) ui.weightOpen = true; }
     var moneyOpen = ui.money ? '<div class="open ' + (CFG.money.length === 3 ? 'grid3' : 'grid2') + '">' +
       CFG.money.map(function (p) {
         var kk = [p[0], p[1]];
@@ -192,9 +204,9 @@
       '<input class="field num-input" id="pages" data-d="pages" type="number" inputmode="numeric" min="0" placeholder="0" value="' + (d.pages || '') + '">' +
       '<div class="sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(c.reading ? c.reading.title : 'All books read!') + '</div></section></div>' +
       (!CFG.weight ? '' : '<section class="opt weight"><div class="head"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14l-1.5 13h-11z"/><path d="M9 11a3 3 0 0 1 6 0"/></svg>' +
-        '<div style="flex:1"><div class="title">Log weight?</div><div class="sub">' + (c.wLast ? 'Last: ' + c.wLast.weight + ' lb on ' + nice(c.wLast.date) : 'Not logged yet') + '</div></div>' +
+        '<div style="flex:1"><div class="title">' + (weighDay && !loggedToday ? 'Weekly weigh-in' : 'Log weight?') + '</div><div class="sub">' + (weighDay && !loggedToday ? 'Enter this week’s average · ' : '') + (c.wLast ? 'Last: ' + c.wLast.weight + ' ' + CFG.weightUnit + ' on ' + nice(c.wLast.date) : 'Not logged yet') + '</div></div>' +
         '<button class="small-btn' + (ui.weightOpen ? ' on' : '') + '" aria-expanded="' + !!ui.weightOpen + '" data-act="weight">' + (ui.weightOpen ? 'Close' : 'Log') + '</button></div>' +
-        (ui.weightOpen ? '<div class="open"><label class="mini-label">Weight (lb)<input class="field" id="w-lb" type="number" inputmode="decimal" min="0" step="0.1" value="' + esc(ui.vals['w-lb'] || '') + '" placeholder="' + (c.wLast ? c.wLast.weight : 'e.g. 165') + '"></label></div>' : '') + '</section>') +
+        (ui.weightOpen ? '<div class="open"><label class="mini-label">Weight (' + CFG.weightUnit + ')<input class="field" id="w-lb" type="number" inputmode="decimal" min="0" step="0.1" value="' + esc(ui.vals['w-lb'] || '') + '" placeholder="' + (c.wLast ? c.wLast.weight : (CFG.weightUnit === 'kg' ? 'e.g. 75' : 'e.g. 165')) + '"></label></div>' : '') + '</section>') +
       '<section class="opt money"><div class="head"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7FC8FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg>' +
       '<div style="flex:1"><div class="title">Update balances?</div><div class="sub">' + (lm ? 'Last updated ' + nice(lm.date) : 'Not set yet') + '</div></div>' +
       '<button class="small-btn' + (ui.money ? ' on' : '') + '" aria-expanded="' + ui.money + '" data-act="money">' + (ui.money ? 'Close' : 'Update') + '</button></div>' + moneyOpen + '</section>' +
@@ -242,8 +254,8 @@
     if (CFG.weight && c.weightTarget) {
       var wl = c.wLast ? num(c.wLast.weight) : null;
       var lost = wl !== null && c.wFirst !== null ? c.wFirst - wl : 0, need = c.wFirst !== null ? c.wFirst - c.weightTarget : 0;
-      rows.push({ name: 'Weight', val: wl === null ? 'Not logged' : wl + ' lb → ' + c.weightTarget, pct: need > 0 ? pct(lost, need) : (wl !== null && wl <= c.weightTarget ? 100 : 0),
-        st: wl === null ? '–' : wl <= c.weightTarget ? 'Goal reached!' : (Math.round((wl - c.weightTarget) * 10) / 10) + ' lb to go', warn: false });
+      rows.push({ name: 'Weight', val: wl === null ? 'Not logged' : wl + ' ' + CFG.weightUnit + ' → ' + c.weightTarget, pct: need > 0 ? pct(lost, need) : (wl !== null && wl <= c.weightTarget ? 100 : 0),
+        st: wl === null ? '–' : wl <= c.weightTarget ? 'Goal reached!' : (Math.round((wl - c.weightTarget) * 10) / 10) + ' ' + CFG.weightUnit + ' to go', warn: false });
     }
     rows.push({ name: 'Date nights', val: c.dnDone + ' / 12 months', pct: pct(c.dnDone, 12), st: c.dnMissed ? 'Missed ' + c.dnMissed : c.started ? 'Every month' : 'Starts Jan', warn: c.dnMissed > 0 });
 

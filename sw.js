@@ -1,5 +1,5 @@
 /* Little Wins service worker: keeps the app opening instantly and offline. */
-var CACHE = 'little-wins-sav-v1';
+var CACHE = 'little-wins-sav-v4';
 var SHELL = ['./', 'index.html', 'styles.css', 'config.js', 'app.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {
@@ -8,7 +8,8 @@ self.addEventListener('install', function (e) {
 
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
-    return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+    var prefix = CACHE.replace(/\d+$/, '');
+    return Promise.all(keys.filter(function (k) { return k !== CACHE && k.indexOf(prefix) === 0 && /^\d+$/.test(k.slice(prefix.length)); }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
 

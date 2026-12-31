@@ -4,6 +4,8 @@ window.LW_CONFIG = {
   nicotine: false,
   alcohol: false,
   weight: true,
+  weightUnit: 'kg',
+  weighDay: 0, // 0 = Sunday, 1 = Monday … 6 = Saturday
   money: [['savings', 'Savings', 'save'], ['flex', 'Flex', 'debt']],
   prompts: ['Someone who helped you today', 'Something the kids said or did', 'A small win at work', 'A moment with Jim',
     'Something you usually take for granted', 'Something your body did well', 'Something that made you laugh', 'A bit of progress you made']
